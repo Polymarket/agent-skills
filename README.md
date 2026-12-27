@@ -41,49 +41,73 @@ An agent activates this skill when a user asks about:
 
 ## Quick Start for Humans
 
-If you're a developer reading this directly (not an agent), here's the fastest path:
+If you're a developer reading this directly (not an agent), here's the fastest path. It uses the unified Polymarket SDKs; migrating an existing CLOB client integration? See the [migration guide](https://docs.polymarket.com/migrate/clob-sdk-to-unified-sdk).
 
 ### 1. Install the SDK
 
 ```bash
-# TypeScript
-npm install @polymarket/clob-client ethers@5.8.0
+# TypeScript (unified SDK)
+npm install @polymarket/client@latest viem
 
-# Python
-pip install py-clob-client
+# Python (unified SDK)
+pip install polymarket-client
 ```
 
-### 2. Get API Credentials
+### 2. Authenticate
+
+The unified SDK derives or creates CLOB credentials and resolves the signing flow for the account wallet.
 
 ```typescript
-import { ClobClient } from "@polymarket/clob-client";
-import { Wallet } from "ethers";
+import { createSecureClient } from "@polymarket/client";
+import { privateKey } from "@polymarket/client/viem";
 
-const client = new ClobClient(
-  "https://clob.polymarket.com",
-  137,
-  new Wallet(process.env.PRIVATE_KEY)
-);
-const creds = await client.createOrDeriveApiKey();
+const client = await createSecureClient({
+  wallet: process.env.POLYMARKET_WALLET_ADDRESS,
+  signer: privateKey(process.env.POLYMARKET_PRIVATE_KEY),
+});
+```
+
+```python
+import os
+from polymarket import AsyncSecureClient
+
+client = await AsyncSecureClient.create(
+    private_key=os.environ["POLYMARKET_PRIVATE_KEY"],
+    wallet=os.environ["POLYMARKET_WALLET_ADDRESS"],
+)
 ```
 
 ### 3. Place an Order
 
-```typescript
-const tradingClient = new ClobClient(
-  "https://clob.polymarket.com",
-  137,
-  signer,
-  creds,
-  2,              // GNOSIS_SAFE (most common)
-  "FUNDER_ADDR"   // from polymarket.com/settings
-);
+`assetId` is the outcome's token ID for a CTF market or position ID for a Polymarket Protocol V2 market.
 
-const response = await tradingClient.createAndPostOrder(
-  { tokenID: "TOKEN_ID", price: 0.50, size: 10, side: "BUY" },
-  { tickSize: "0.01", negRisk: false },
-  "GTC"
-);
+```typescript
+import { OrderSide } from "@polymarket/client";
+
+const response = await client.placeLimitOrder({
+  assetId: "ASSET_ID",
+  side: OrderSide.BUY,
+  price: "0.52",
+  size: "10",
+});
+
+if (!response.ok) {
+  throw new Error(response.message);
+}
+console.log(response.orderId, response.status);
+```
+
+```python
+response = await client.place_limit_order(
+    asset_id="ASSET_ID",
+    side="BUY",
+    price="0.52",
+    size="10",
+)
+
+if not response.ok:
+    raise RuntimeError(response.message)
+print(response.order_id, response.status)
 ```
 
 ## Key Concepts
@@ -136,9 +160,19 @@ const response = await tradingClient.createAndPostOrder(
 
 ## SDKs
 
-- **TypeScript**: [@polymarket/clob-client](https://github.com/Polymarket/clob-client)
-- **Python**: [py-clob-client](https://github.com/Polymarket/py-clob-client)
-- **Rust**: [rs-clob-client](https://github.com/Polymarket/rs-clob-client)
+### Unified SDKs (recommended)
+
+- **TypeScript**: [@polymarket/client](https://github.com/Polymarket/ts-sdk)
+- **Python**: [polymarket-client](https://github.com/Polymarket/py-sdk)
+
+See the [migration guide](https://docs.polymarket.com/migrate/clob-sdk-to-unified-sdk) to move an existing integration off the legacy clients.
+
+### Legacy clients
+
+The v1 CLOB clients are archived. The v2 CLOB clients are still published but deprecated in favor of the unified SDKs.
+
+- **CLOB v2 (deprecated)**: [@polymarket/clob-client-v2](https://github.com/Polymarket/clob-client-v2), [py-clob-client-v2](https://github.com/Polymarket/py-clob-client-v2), [rs-clob-client-v2](https://github.com/Polymarket/rs-clob-client-v2)
+- **CLOB v1 (archived)**: [@polymarket/clob-client](https://github.com/Polymarket/clob-client), [py-clob-client](https://github.com/Polymarket/py-clob-client), [rs-clob-client](https://github.com/Polymarket/rs-clob-client)
 - **Builder Relayer (TS)**: [@polymarket/builder-relayer-client](https://github.com/Polymarket/builder-relayer-client)
 - **Builder Relayer (Python)**: [py-builder-relayer-client](https://github.com/Polymarket/py-builder-relayer-client)
 - **Builder Signing (TS)**: [@polymarket/builder-signing-sdk](https://github.com/Polymarket/builder-signing-sdk)

@@ -1,5 +1,7 @@
 # Order Patterns
 
+> **Legacy client examples:** The `ClobClient` snippets in this file target the archived CLOB clients. New integrations should use the unified SDK — see [SKILL.md](SKILL.md#client-setup) and the [migration guide](https://docs.polymarket.com/migrate/clob-sdk-to-unified-sdk).
+
 All orders on Polymarket are expressed as limit orders. Market orders are limit orders with a marketable price that execute immediately.
 
 ## Order Types

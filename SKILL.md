@@ -6,6 +6,8 @@ compatibility: Requires network access to Polymarket APIs (clob.polymarket.com, 
 
 # Polymarket Skill
 
+> **SDK note:** Use the unified SDKs — TypeScript `@polymarket/client` and Python `polymarket-client`. The v1 CLOB clients (`@polymarket/clob-client`, `py-clob-client`, `rs-clob-client`) are archived. Migrating an existing integration? Follow the [migration guide](https://docs.polymarket.com/migrate/clob-sdk-to-unified-sdk).
+
 ## When to use this skill
 
 Use this skill when the user asks about or needs to build:
@@ -19,7 +21,7 @@ Use this skill when the user asks about or needs to build:
 - Bridge operations (deposits, withdrawals, multi-chain)
 - Gasless transactions (relayer client, order attribution)
 - Builder program integration (order attribution, API keys, tiers)
-- Polymarket SDK usage (TypeScript @polymarket/clob-client, Python py-clob-client)
+- Polymarket SDK usage (TypeScript @polymarket/client, Python polymarket-client)
 
 ## API Configuration
 
@@ -48,49 +50,30 @@ Use this skill when the user asks about or needs to build:
 
 ### TypeScript
 ```typescript
-import { ClobClient, Side, OrderType } from "@polymarket/clob-client";
-import { Wallet } from "ethers"; // v5.8.0
+import { createPublicClient, createSecureClient } from "@polymarket/client";
+import { privateKey } from "@polymarket/client/viem";
 
-const HOST = "https://clob.polymarket.com";
-const CHAIN_ID = 137;
-const signer = new Wallet(process.env.PRIVATE_KEY);
+// Public reads — no credentials needed
+const publicClient = createPublicClient();
 
-// Step 1: L1 — derive API credentials
-const tempClient = new ClobClient(HOST, CHAIN_ID, signer);
-const apiCreds = await tempClient.createOrDeriveApiKey();
-
-// Step 2: L2 — init trading client
-const client = new ClobClient(
-  HOST,
-  CHAIN_ID,
-  signer,
-  apiCreds,
-  2,                // signatureType: 0=EOA, 1=POLY_PROXY, 2=GNOSIS_SAFE
-  "FUNDER_ADDRESS"  // proxy wallet address from polymarket.com/settings
-);
+// Authenticated trading — derives or creates CLOB credentials
+const client = await createSecureClient({
+  wallet: process.env.POLYMARKET_WALLET_ADDRESS,
+  signer: privateKey(process.env.POLYMARKET_PRIVATE_KEY),
+});
 ```
 
 ### Python
 ```python
-from py_clob_client.client import ClobClient
 import os
+from polymarket import AsyncPublicClient, AsyncSecureClient
 
-host = "https://clob.polymarket.com"
-chain_id = 137
-pk = os.getenv("PRIVATE_KEY")
+async with AsyncPublicClient() as public_client:
+    ...
 
-# Step 1: L1 — derive API credentials
-temp_client = ClobClient(host, key=pk, chain_id=chain_id)
-api_creds = temp_client.create_or_derive_api_creds()
-
-# Step 2: L2 — init trading client
-client = ClobClient(
-    host,
-    key=pk,
-    chain_id=chain_id,
-    creds=api_creds,
-    signature_type=2,  # 0=EOA, 1=POLY_PROXY, 2=GNOSIS_SAFE
-    funder="FUNDER_ADDRESS",
+client = await AsyncSecureClient.create(
+    private_key=os.environ["POLYMARKET_PRIVATE_KEY"],
+    wallet=os.environ["POLYMARKET_WALLET_ADDRESS"],
 )
 ```
 
@@ -117,35 +100,30 @@ client = ClobClient(
 
 ## Core Pattern: Place an Order
 
+`assetId` is the outcome's token ID for a CTF market or position ID for a Polymarket Protocol V2 market. Omit `expiration` for GTC; pass a Unix timestamp in seconds for GTD.
+
 ### TypeScript
 ```typescript
-const response = await client.createAndPostOrder(
-  {
-    tokenID: "TOKEN_ID",
-    price: 0.50,
-    size: 10,
-    side: Side.BUY,
-  },
-  {
-    tickSize: "0.01",  // from client.getTickSize(tokenID) or market object
-    negRisk: false,    // from client.getNegRisk(tokenID) or market object
-  },
-  OrderType.GTC
-);
-console.log(response.orderID, response.status);
+import { OrderSide } from "@polymarket/client";
+
+const response = await client.placeLimitOrder({
+  assetId: "ASSET_ID",
+  price: "0.50",
+  size: "10",
+  side: OrderSide.BUY,
+});
+console.log(response.orderId, response.status);
 ```
 
 ### Python
 ```python
-from py_clob_client.clob_types import OrderArgs, OrderType
-from py_clob_client.order_builder.constants import BUY
-
-response = client.create_and_post_order(
-    OrderArgs(token_id="TOKEN_ID", price=0.50, size=10, side=BUY),
-    options={"tick_size": "0.01", "neg_risk": False},
-    order_type=OrderType.GTC,
+response = await client.place_limit_order(
+    asset_id="ASSET_ID",
+    price="0.50",
+    size="10",
+    side="BUY",
 )
-print(response["orderID"], response["status"])
+print(response.order_id, response.status)
 ```
 
 ## Core Pattern: Read Orderbook
@@ -153,20 +131,17 @@ print(response["orderID"], response["status"])
 ### TypeScript
 ```typescript
 // No auth needed
-const readClient = new ClobClient("https://clob.polymarket.com", 137);
-const book = await readClient.getOrderBook("TOKEN_ID");
-console.log("Best bid:", book.bids[0], "Best ask:", book.asks[0]);
-
-const mid = await readClient.getMidpoint("TOKEN_ID");
-const spread = await readClient.getSpread("TOKEN_ID");
+const book = await publicClient.fetchOrderBook({ assetId: "ASSET_ID" });
+// bids are sorted ascending and asks descending — best prices are last
+console.log("Best bid:", book.bids.at(-1), "Best ask:", book.asks.at(-1));
 ```
 
 ### Python
 ```python
-read_client = ClobClient("https://clob.polymarket.com", chain_id=137)
-book = read_client.get_order_book("TOKEN_ID")
-mid = read_client.get_midpoint("TOKEN_ID")
-spread = read_client.get_spread("TOKEN_ID")
+async with AsyncPublicClient() as public_client:
+    book = await public_client.get_order_book(asset_id="ASSET_ID")
+    # bids are sorted ascending and asks descending — best prices are last
+    print("Best bid:", book.bids[-1], "Best ask:", book.asks[-1])
 ```
 
 ## Core Pattern: WebSocket Subscribe

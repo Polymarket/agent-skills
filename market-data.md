@@ -1,5 +1,7 @@
 # Market Data
 
+> **Legacy client examples:** The `ClobClient` snippets in this file target the archived CLOB clients. New integrations should use the unified SDK — see [SKILL.md](SKILL.md#client-setup) and the [migration guide](https://docs.polymarket.com/migrate/clob-sdk-to-unified-sdk).
+
 Four sources for market data: **Gamma API** (events, markets, search), **Data API** (trades, positions, user data), **CLOB** (orderbook, prices), and **Subgraph** (onchain queries).
 
 ## Gamma API

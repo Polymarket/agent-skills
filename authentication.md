@@ -1,5 +1,7 @@
 # Authentication
 
+> **Legacy client examples:** The `ClobClient` snippets in this file target the archived CLOB clients. New integrations should use the unified SDK — see [SKILL.md](SKILL.md#client-setup) and the [migration guide](https://docs.polymarket.com/migrate/clob-sdk-to-unified-sdk).
+
 Polymarket uses two-level auth: **L1** (EIP-712 private key signing) to create credentials, **L2** (HMAC-SHA256 API key signing) to authenticate requests. Builder program adds a separate set of **builder headers** for order attribution and relayer access.
 
 ## L1 Authentication (Private Key)
